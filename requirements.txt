@@ -1,0 +1,5 @@
+# Numerical computation
+numpy==2.3.5
+
+# Engineering visualization
+matplotlib==3.10.9

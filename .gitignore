@@ -1,0 +1,25 @@
+# Python virtual environment
+.venv/
+
+# Python bytecode and cache
+__pycache__/
+*.py[cod]
+
+# Testing cache
+.pytest_cache/
+
+# Local editor configuration
+.vscode/
+.idea/
+
+# Generated simulation outputs
+outputs/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Python packaging artifacts
+*.egg-info/
+build/
+dist/
