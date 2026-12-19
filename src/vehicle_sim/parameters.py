@@ -41,6 +41,20 @@ class VehicleParameters:
     g: float = 9.81
     mu: float = 0.9
 
+    # Low-speed model parameters
+    low_speed_threshold: float = 1.0  # m/s
+    low_speed_tau: float = 0.2        # s
+        # Tau is the time constant that determines how quickly residual 
+        # lateral velocity and yaw rate decay near standstill.
+
+        # Smaller tau → Stronger damping strength → faster decay.
+        # Larger tau → Weaker damping strength → slower decay.
+
+    # Standstill tolerances
+    stop_speed: float = 0.01     # m/s
+    stop_yaw_rate: float = 0.01  # rad/s
+
+
 
     # PARAMETERS VALIDATION THROUGH POST-INIT METHOD
         # Post-init method is automatically executed after the dataclass & its 
@@ -52,6 +66,9 @@ class VehicleParameters:
         positive = (
             "mass", "Iz", "lf", "lr",
             "Cf", "Cr", "g",
+            "low_speed_threshold", 
+            "low_speed_tau",   
+            "stop_speed", "stop_yaw_rate",
         )
 
         non_negative = (
