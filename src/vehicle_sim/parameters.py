@@ -54,6 +54,11 @@ class VehicleParameters:
     stop_speed: float = 0.01     # m/s
     stop_yaw_rate: float = 0.01  # rad/s
 
+    # Longitudinal force distribution
+    front_drive_fraction: float = 0.0
+    front_brake_fraction: float = 0.6
+        # The front_drive_fraction and front_brake_fraction parameters determine how 
+        # the total longitudinal forces are distributed between the front and rear axles.
 
 
     # PARAMETERS VALIDATION THROUGH POST-INIT METHOD
@@ -87,6 +92,18 @@ class VehicleParameters:
 
             if not isfinite(value) or value < 0:
                 raise ValueError(f"{name} must be finite and non-negative")
+
+        # Validate axle force distribution
+        fractions = (
+            "front_drive_fraction",
+            "front_brake_fraction",
+        )
+
+        for name in fractions:
+            value = getattr(self, name)
+
+            if not isfinite(value) or not 0.0 <= value <= 1.0:
+                raise ValueError(f"{name} must be between 0 and 1")
 
 
     # DERIVED PARAMETERS FROM ORIGINAL PARAMETERS
