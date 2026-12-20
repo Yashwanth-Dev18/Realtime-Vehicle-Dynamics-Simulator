@@ -16,7 +16,7 @@ Cycle 1 — Development in progress.
 - [x] Driver profiles and CSV telemetry
 - [x] Single-maneuver visualization
 - [x] Maneuver comparisons
-- [ ] Numerical verification and real-time benchmarking
+- [x] Numerical verification and real-time benchmarking
 
 ## Technology Stack
 
@@ -426,14 +426,58 @@ python -m unittest discover -s tests -v
 
 ## Verification Results
 
-All 86 automated tests passed. The suite covers parameters (7), the
+All 90 automated tests passed. The suite covers parameters (7), the
 force-based plant (23), inputs and tire dynamics (24), integrators (5),
 the simulation runner (13), profiles and telemetry (6), plotting (2), comparisons (3),
-and command-line execution (3). Checks include analytical decay, the
+command-line execution (3), and verification utilities (4). Checks include analytical decay, the
 30-second maneuver, input transitions and exact agreement of offline
 and paced histories for a deterministic steering profile.
 
-Vehicle convergence studies and repeated timing benchmarks are pending.
+### Segment 6 experiments
+
+Run in the activated environment from the repository root. The first
+command runs all studies. The others rerun individual parts.
+
+```powershell
+python -m vehicle_sim.verification
+python -m vehicle_sim.verification --only analytical
+python -m vehicle_sim.verification --only convergence
+python -m vehicle_sim.verification --only timing
+```
+
+Open `outputs/verification/` for the PNG plots, CSV measurements and
+`environment.json`. Use `--output outputs/repeat` to preserve earlier runs.
+Output files are generated locally and ignored by Git.
+
+- **analytical.png** shows decay, straight and circular motion, scalar
+  stability and linear bicycle equivalence. The trajectory checks disable
+  resistance and prescribe the loads. The bicycle check uses 20 m/s,
+  small angles and no saturation or front force rotation. The force and
+  matrix histories agreed within 1e-12. This check applies only under those
+  matched assumptions. The scalar decay test uses lambda = -0.5/s.
+  Absolute amplification below one predicts decay. At 4 s Euler has
+  multiplier -1 and oscillates without decaying.
+- **convergence.png** shows XY error for six maneuvers against RK4 at
+  0.5 ms, a numerical reference. The CSV gives maximum absolute differences
+  per state and RMS position error at shared times. Euler at 50 ms
+  remained finite but reached 3.337 m position error in the dry 6 degree
+  turn. RK4 at 50 ms reached 0.0367 m in that turn. Tire saturation,
+  input changes and stop constraints can reduce observed accuracy.
+- **lane_fixed_hold.csv** isolates the command sampling effect. With a
+  separate zero-order hold on each grid, 1 ms RK4 missed the illustrative
+  1e-4 m/s lateral velocity target on the lane change (2.91e-4 m/s).
+  Holding the same steering command for 1 ms on both grids reduced this
+  difference to 1.22e-11 m/s. The original result remains in convergence.csv.
+- **timing.png** shows pooled paced execution and signed jitter histograms.
+  The CSV reports three five-second trials per mode and frequency,
+  including p50, p95 and p99 execution, absolute jitter and start lateness.
+  Each run starts at 20 m/s with 30% throttle and a 2 degree step at 1 s.
+  Offline and paced histories matched exactly. The initial local RK4 run
+  missed 9/1500 deadlines at 100 Hz and 2021/15000 at 1000 Hz. Timing is
+  machine and workload dependent. These results establish neither hard
+  real-time guarantees nor experimental vehicle validation.
+
+### Static load checks
 
 | Quantity | Verified result |
 |---|---:|
