@@ -12,7 +12,7 @@ Cycle 1 — Development in progress.
 - [x] Vehicle parameters and static load verification
 - [x] Six-state vehicle dynamics
 - [x] Tire models and driver inputs
-- [ ] Euler and RK4 integration
+- [x] Euler and RK4 integration with offline and paced execution
 - [ ] Simulation scenarios and telemetry
 - [ ] Numerical verification and real-time benchmarking
 
@@ -192,7 +192,7 @@ is $a_y = \dot v_y + rv$, which includes the low-speed damping contribution.
 
 When $v_x \le 0$, the plant clamps negative longitudinal acceleration
 in the state derivative to zero. A separate function, `apply_state_constraints`,
-is designed to run after each complete integration step. It clamps
+runs after each complete integration step. It clamps
 negative forward speed to zero, then clears all three motion states
 only when all three conditions hold.
 
@@ -203,6 +203,55 @@ only when all three conditions hold.
 Position and heading remain unchanged. These low-speed rules approximate
 settling and exclude reverse driving, static friction and detailed tire
 contact physics.
+
+## Fixed-step simulation
+
+For a step size $h$ and duration $T$, the runner requires an integer
+number of steps $N=T/h$. It samples the driver at $t_k=kh$ and holds
+that command fixed throughout the step, including every RK4 stage.
+Write $f_k(x)$ for the plant derivatives with that command and the
+chosen vehicle parameters.
+
+**Explicit Euler** evaluates the plant once per step.
+
+$$
+x_{k+1}=x_k+h f_k(x_k)
+$$
+
+**Classical RK4** is the default. It evaluates the plant at four states.
+
+$$
+\begin{aligned}
+k_1 &= f_k(x_k) \\
+k_2 &= f_k(x_k+h k_1/2) \\
+k_3 &= f_k(x_k+h k_2/2) \\
+k_4 &= f_k(x_k+h k_3) \\
+x_{k+1} &= x_k+\frac{h}{6}(k_1+2k_2+2k_3+k_4)
+\end{aligned}
+$$
+
+After each full step, the runner checks for nonfinite values, applies
+the state constraints and stores the result for the next step. The
+time, state and input histories each contain $N+1$ samples. The last
+input records the command at $T$ without advancing the state again.
+
+### Execution modes and timing
+
+Offline mode advances as fast as possible. Paced mode schedules each
+step against an absolute start time using `time.perf_counter()`. A late
+step starts immediately. Both modes use the same fixed simulation grid.
+
+| Field in `timing` | Meaning |
+|---|---|
+| `execution_ms` | Time per step from input sampling through state storage, excluding the pacing wait |
+| `elapsed_s` | Wall time for the loop, including the final wait in paced mode |
+| `rtf` | Simulated duration divided by elapsed wall time |
+| `lateness_ms` | Actual start minus scheduled start |
+| `jitter_ms` | Time between consecutive starts minus the target period, in milliseconds |
+| `deadline_misses` | Number of steps finishing after their scheduled end |
+
+The last three fields are `None` offline. Paced execution is best-effort
+soft real time. An RTF near one can coexist with missed deadlines.
 
 ## Nominal Vehicle Parameters
 
@@ -232,6 +281,36 @@ python -m venv .venv
 python -m pip install -e .
 ```
 
+## Run a 30-second maneuver
+
+After installation, run this example in Python. It starts from rest,
+accelerates for 10 seconds, coasts for 10 seconds and then brakes.
+
+```python
+import numpy as np
+from vehicle_sim.parameters import VehicleParameters
+from vehicle_sim.simulation import simulate
+
+
+def driver(t):
+    if t < 10:
+        return [0.8, 0.0, 0.0]
+    if t < 20:
+        return [0.0, 0.0, 0.0]
+    return [0.0, 0.6, 0.0]
+
+
+t, states, inputs, timing = simulate(
+    np.zeros(6), driver, VehicleParameters(), dt=0.01, duration=30.0
+)
+print(f"Peak speed {states[:, 3].max():.2f} m/s")
+print(f"Final position {states[-1, 0]:.2f} m")
+```
+
+For paced execution, pass `real_time_execution=True` to `simulate`.
+To use Euler, import `euler_step` from `vehicle_sim.integrators`
+and pass `integrator=euler_step`.
+
 ## Running Tests
 
 ```powershell
@@ -240,11 +319,13 @@ python -m unittest discover -s tests -v
 
 ## Verification Results
 
-All 54 automated tests passed. Seven cover vehicle parameters, 23 cover
-the force-based plant and 24 cover driver inputs, tire forces, coordinate
-transformations and unified dynamics. These checks cover instantaneous
-responses and state constraints.
-Full-trajectory and timestep comparisons are pending.
+All 72 automated tests passed. The suite covers parameters (7), the
+force-based plant (23), inputs and tire dynamics (24), integrators (5)
+and the simulation runner (13). Checks include analytical decay, the
+30-second maneuver, input transitions and exact agreement of offline
+and paced histories for a deterministic steering profile.
+
+Vehicle convergence studies and repeated timing benchmarks are pending.
 
 | Quantity | Verified result |
 |---|---:|
