@@ -13,7 +13,9 @@ Cycle 1 — Development in progress.
 - [x] Six-state vehicle dynamics
 - [x] Tire models and driver inputs
 - [x] Euler and RK4 integration with offline and paced execution
-- [ ] Simulation scenarios and telemetry
+- [x] Driver profiles and CSV telemetry
+- [x] Single-maneuver visualization
+- [x] Maneuver comparisons
 - [ ] Numerical verification and real-time benchmarking
 
 ## Technology Stack
@@ -69,7 +71,7 @@ F_{xf}^{*} &= dD-bB, & F_{xr}^{*} &= (1-d)D-(1-b)B.
 $$
 
 The coefficients above are the nominal force limits. At 60% braking
-with zero throttle, the axles request ?2880 N front and ?1920 N rear.
+with zero throttle, the axles request -2880 N front and -1920 N rear.
 
 ### Slip angles and linear lateral demand
 
@@ -102,7 +104,7 @@ s &= \min(1,\mu F_z/q) \quad (q>0) \\
 $$
 
 Zero demand returns zero force. At 20 m/s with no lateral velocity or
-yaw rate, 6? steering and no pedal input, the front lateral demand is
+yaw rate, 6 deg steering and no pedal input, the front lateral demand is
 8377.58 N. The default grip limit reduces it to 7567.71 N at $\mu=0.9$.
 
 ### Wheel-to-body transformation
@@ -281,6 +283,35 @@ python -m venv .venv
 python -m pip install -e .
 ```
 
+## Run the simulator
+
+From the repository root with the virtual environment active, generate
+the six maneuver reports and the matched comparison in one command.
+
+```powershell
+python main.py
+```
+
+The default run uses offline RK4 at 10 ms and writes 12 CSV files and
+seven PNG reports to `outputs/`. Repeated runs replace files of the same
+name. Use a separate output directory to keep experiments.
+
+```powershell
+python main.py --scenario straight
+python main.py --scenario cornering
+python main.py --scenario lane-change
+python main.py --scenario comparison --solver euler --dt 0.005 --output outputs/euler
+python main.py --scenario step --real-time
+python main.py --help
+```
+
+Other scenario choices are `dry`, `low-grip` and `all` (default).
+`cornering` includes braking. The solver options are `rk4` and `euler`.
+Use a positive step in seconds that divides the chosen duration and
+aligns with input transitions. The console reports loop time and RTF
+for each run, plus missed deadlines when pacing is enabled. Export and
+plotting happen after each timed run.
+
 ## Run a 30-second maneuver
 
 After installation, run this example in Python. It starts from rest,
@@ -311,6 +342,82 @@ For paced execution, pass `real_time_execution=True` to `simulate`.
 To use Euler, import `euler_step` from `vehicle_sim.integrators`
 and pass `integrator=euler_step`.
 
+## Driver profiles and CSV telemetry
+
+The baseline runs use offline RK4 at 10 ms with grip limits enabled.
+Start at the origin with zero heading, lateral velocity and yaw rate.
+
+| Profile in `vehicle_sim.inputs` | Initial speed | Duration | Commands |
+|---|---:|---:|---|
+| `acceleration_coast_brake` | 0 m/s | 30 s | 80% throttle until 10 s, coast until 20 s, then 60% braking |
+| `step_steering` | 20 m/s | 6 s | 2 deg from 1 s, or 6 deg for the friction comparison |
+| `double_lane_change` | 20 m/s | 8 s | Opposing 3 deg sine cycles at 1-3 s and 4-6 s |
+| `braking_cornering` | 20 m/s | 8 s | 6 deg from 1 s, add 60% braking at 2 s |
+
+The open-loop lane change is illustrative and has no ISO certification.
+Use the same parameters and saturation mode for simulation and export.
+
+```python
+import numpy as np
+from vehicle_sim.inputs import acceleration_coast_brake
+from vehicle_sim.parameters import VehicleParameters
+from vehicle_sim.simulation import simulate
+from vehicle_sim.telemetry import build_telemetry, export_csv
+
+p = VehicleParameters()
+t, states, inputs, timing = simulate(np.zeros(6), acceleration_coast_brake, p)
+export_csv("outputs/straight.csv", build_telemetry(t, states, inputs, p))
+```
+
+Each row pairs the state at simulation time `time_s` with the command
+sampled then. The last row has no following interval. Wall-clock timing
+stays separate. Column suffixes identify SI units. `slip_angle_rad` is
+body sideslip atan2(vy, vx). The two alpha columns contain regularized
+axle slip angles. Forces use wheel axes and accelerations use body axes.
+Throttle, brake and grip utilization are fractions. Utilization is force
+magnitude divided by available axle grip. At zero capacity it is zero
+for zero force and infinite for nonzero unsaturated demand.
+`saturated` records whether limiting is enabled (1) or disabled (0).
+
+## Plot a maneuver
+
+After the CSV example above, reuse the same histories to save a PNG.
+
+```python
+from vehicle_sim.plotting import save_maneuver_plot
+
+data = build_telemetry(t, states, inputs, p)
+save_maneuver_plot(data, "Acceleration, coast and braking", "outputs/straight.png",
+                   low_speed_threshold=p.low_speed_threshold)
+```
+
+The XY panel uses equal distance scales. The adjacent panel magnifies
+lateral displacement over time. Angles appear in degrees and the dotted
+line marks 100% axle grip. Shading on the sideslip plot indicates low
+forward speed, where even small residual lateral motion can produce a
+large angle. The report retains the original samples.
+
+## Matched steering comparisons
+
+Run from the repository root after installation.
+
+```powershell
+python -c "from vehicle_sim.comparisons import save_comparisons; save_comparisons()"
+```
+
+All four runs start at 20 m/s and apply a 6 degree step at 1 s using
+RK4 at 10 ms. The dry baseline uses friction 0.9 and no pedals. Each
+variant changes one setting. The linear case disables the friction
+circles, the low-grip case uses friction 0.3, and the braking case
+adds 60% braking at 2 s. The common six-second window ends before
+standstill so near-zero speed does not dominate the sideslip peaks.
+
+The outputs folder contains four compare_*.csv histories and
+`comparisons.png`. The table `comparison_peaks.csv` reports absolute
+sample maxima over 0-6 s. Use `comparison_from_2s.csv` for 2-6 s
+because the initial yaw-rate peak precedes braking. Values above
+100% in the linear case represent demand beyond available grip.
+
 ## Running Tests
 
 ```powershell
@@ -319,9 +426,10 @@ python -m unittest discover -s tests -v
 
 ## Verification Results
 
-All 72 automated tests passed. The suite covers parameters (7), the
-force-based plant (23), inputs and tire dynamics (24), integrators (5)
-and the simulation runner (13). Checks include analytical decay, the
+All 86 automated tests passed. The suite covers parameters (7), the
+force-based plant (23), inputs and tire dynamics (24), integrators (5),
+the simulation runner (13), profiles and telemetry (6), plotting (2), comparisons (3),
+and command-line execution (3). Checks include analytical decay, the
 30-second maneuver, input transitions and exact agreement of offline
 and paced histories for a deterministic steering profile.
 

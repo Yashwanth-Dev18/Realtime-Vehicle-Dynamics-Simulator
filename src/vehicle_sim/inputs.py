@@ -53,3 +53,45 @@ def longitudinal_force_requests(
     )
 
     return Fx_front, Fx_rear
+
+
+
+
+
+# INPUT PROFILES
+
+def acceleration_coast_brake(t: float) -> np.ndarray:
+    """Accelerate for 10 s, coast for 10 s, then brake."""
+    if t < 10.0:
+        return np.array([0.8, 0.0, 0.0])
+    if t < 20.0:
+        return np.zeros(3)
+    return np.array([0.0, 0.6, 0.0])
+
+
+def step_steering(t: float, steering_deg: float = 2.0) -> np.ndarray:
+    """Step the front wheel angle at 1 s."""
+    delta = np.deg2rad(steering_deg) if t >= 1.0 else 0.0
+    return np.array([0.0, 0.0, delta])
+
+
+def double_lane_change(t: float, steering_deg: float = 3.0) -> np.ndarray:
+    """Open-loop lane-change-style steering with two opposing cycles."""
+    amplitude = np.deg2rad(steering_deg)
+    if 1.0 <= t < 3.0:
+        delta = amplitude * np.sin(np.pi * (t - 1.0))
+    elif 4.0 <= t < 6.0:
+        delta = -amplitude * np.sin(np.pi * (t - 4.0))
+    else:
+        delta = 0.0
+    return np.array([0.0, 0.0, delta])
+
+
+def braking_cornering(
+    t: float, steering_deg: float = 6.0, brake: float = 0.6
+) -> np.ndarray:
+    """Steer from 1 s and add braking from 2 s."""
+    u = step_steering(t, steering_deg)
+    if t >= 2.0:
+        u[1] = brake
+    return u
