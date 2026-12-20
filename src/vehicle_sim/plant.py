@@ -119,7 +119,7 @@ def apply_state_constraints(
 
     vx, vy, r = constrained[3:6]
 
-    # Total translational speed
+    # Total translational speed (resultant velocity of vx and vy)
     speed = np.hypot(vx, vy)
 
     # Remove negligible residual motion
