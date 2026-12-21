@@ -1,0 +1,16 @@
+{
+  "utc": "2026-12-20T22:22:48.963399+00:00",
+  "system": "Windows-10-10.0.26200-SP0",
+  "cpu": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+  "logical_cpus": 8,
+  "python": "3.11.5",
+  "numpy": "2.3.5",
+  "repeats": 3,
+  "duration_s": 5,
+  "solver": "RK4",
+  "initial_vx_mps": 20,
+  "throttle": 0.3,
+  "steering_step_deg": 2,
+  "step_time_s": 1,
+  "brake": 0
+}

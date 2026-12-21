@@ -1,29 +1,100 @@
 # Real-Time Vehicle Dynamics Simulator
 
-A modular, fixed-step planar vehicle dynamics simulator developed
-in Python for numerical integration, vehicle dynamics analysis,
-telemetry generation and soft real-time performance evaluation.
+How much cornering response remains when braking uses part of the available
+tire grip? This Python simulator combines a six-state planar vehicle model,
+a two-DOF lateral bicycle model and independent axle friction limits.
+Run six maneuvers, inspect 23 telemetry channels and compare Euler with
+RK4 in offline or soft real-time operation.
 
-## Project Status
+**Cycle 1** | [Measured results](#measured-results) | [Architecture](#architecture) | [Equations](#vehicle-model)
 
-Cycle 1 — Development in progress.
+![Equal-scale trajectory, driver commands and measured responses for a double lane-change-style input](docs/results/double_lane_change.png)
 
-- [x] Project architecture and development environment
-- [x] Vehicle parameters and static load verification
-- [x] Six-state vehicle dynamics
-- [x] Tire models and driver inputs
-- [x] Euler and RK4 integration with offline and paced execution
-- [x] Driver profiles and CSV telemetry
-- [x] Single-maneuver visualization
-- [x] Maneuver comparisons
-- [x] Numerical verification and real-time benchmarking
+## Installation
 
-## Technology Stack
+Tested with Python 3.11.5 on Windows. From the repository root in PowerShell,
+create an environment and install the package with NumPy and Matplotlib.
+The [version snapshot](docs/requirements-tested.txt) records the runtime
+packages used for the archived experiments.
 
-- Python 3.11
-- NumPy 2.3.5
-- Matplotlib 3.10.9
-- unittest
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .
+```
+
+## Run the simulator
+
+From the repository root with the virtual environment active, generate
+the six maneuver reports and the matched comparison in one command.
+
+```powershell
+python main.py
+```
+
+The default run uses offline RK4 at 10 ms and writes 12 CSV files and
+seven PNG reports to `outputs/`. Repeated runs replace files of the same
+name. Use a separate output directory to keep experiments.
+
+```powershell
+python main.py --scenario straight
+python main.py --scenario cornering
+python main.py --scenario lane-change
+python main.py --scenario comparison --solver euler --dt 0.005 --output outputs/euler
+python main.py --scenario step --real-time
+python main.py --help
+```
+
+Other scenario choices are `dry`, `low-grip` and `all` (default).
+`cornering` includes braking. The solver options are `rk4` and `euler`.
+Use a positive step in seconds that divides the chosen duration and
+aligns with input transitions. The console reports loop time and RTF
+for each run, plus missed deadlines when pacing is enabled. Export and
+plotting happen after each timed run.
+
+## Measured results
+
+The [archived tables and plots](docs/results/) accompany the implementation
+at `e06540f`. They describe this educational model and one Windows machine.
+
+| Experiment | Observation | Interpretation |
+|---|---|---|
+| 6° steering at 20 m/s | Peak lateral acceleration fell from 8.80 to 2.93 m/s² as friction dropped from 0.9 to 0.3 | Available grip limited the response |
+| Dry 6° turn, 50 ms steps | Maximum XY difference from 0.5 ms RK4 was 3.337 m for Euler and 0.0367 m for RK4 | A finite trajectory can still have large position error |
+| Three 5 s paced trials per rate | 9/1,500 missed deadlines at 100 Hz and 2,021/15,000 at 1,000 Hz | Average pacing alone cannot establish deadline compliance |
+
+[Steering comparison](docs/results/comparisons.png) | [Analytical checks](docs/results/analytical.png) | [Trajectory errors](docs/results/convergence.png) | [Timing histograms](docs/results/timing.png)
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A["Scenario and parameters"] --> B["Sample driver at tick k"]
+    B --> C["Euler or RK4"]
+    C -->|"1 or 4 evaluations with held input"| D["Axle slip and tire demands"]
+    D --> E["Grip limits and body-frame forces"]
+    E --> F["Six state derivatives"]
+    F --> G["Weighted state update"]
+    G --> H["Apply constraints and store state"]
+    H -->|"Next tick"| B
+    H -->|"After final tick"| I["Telemetry and timing summaries"]
+    I --> J["CSV and PNG reports"]
+```
+
+[main.py](main.py) selects runs. In [src/vehicle_sim](src/vehicle_sim/),
+`simulation.py` schedules ticks and `integrators.py` advances the state.
+`dynamics.py` joins `inputs.py`, `tires.py` and `plant.py` using
+`parameters.py`. Telemetry, plots and comparisons run outside the timed
+loop. [Tests](tests/) cover components and complete runs.
+
+### Scope and limits
+
+The model assumes level roads, static axle loads, direct force requests,
+instantaneous tire response and forward motion. Low-speed damping is a
+numerical approximation. It omits load transfer, drivetrain dynamics,
+reverse driving and detailed contact physics. Parameters have not been
+calibrated against measured vehicle data. Deadline results are specific
+to the recorded workload and operating system.
 
 ## Vehicle Model
 
@@ -272,45 +343,6 @@ soft real time. An RTF near one can coexist with missed deadlines.
 
 Parameters represent an educational vehicle model and have
 not been experimentally calibrated.
-
-## Installation
-
-From the repository root using Windows PowerShell:
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -e .
-```
-
-## Run the simulator
-
-From the repository root with the virtual environment active, generate
-the six maneuver reports and the matched comparison in one command.
-
-```powershell
-python main.py
-```
-
-The default run uses offline RK4 at 10 ms and writes 12 CSV files and
-seven PNG reports to `outputs/`. Repeated runs replace files of the same
-name. Use a separate output directory to keep experiments.
-
-```powershell
-python main.py --scenario straight
-python main.py --scenario cornering
-python main.py --scenario lane-change
-python main.py --scenario comparison --solver euler --dt 0.005 --output outputs/euler
-python main.py --scenario step --real-time
-python main.py --help
-```
-
-Other scenario choices are `dry`, `low-grip` and `all` (default).
-`cornering` includes braking. The solver options are `rk4` and `euler`.
-Use a positive step in seconds that divides the chosen duration and
-aligns with input transitions. The console reports loop time and RTF
-for each run, plus missed deadlines when pacing is enabled. Export and
-plotting happen after each timed run.
 
 ## Run a 30-second maneuver
 

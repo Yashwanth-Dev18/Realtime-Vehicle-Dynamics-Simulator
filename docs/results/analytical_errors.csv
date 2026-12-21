@@ -1,0 +1,23 @@
+method,check,unit,max_abs_error
+Euler 50 ms,decay_position,m,0.1858800513424761
+Euler 50 ms,decay_speed,m/s,0.09294002567123272
+Euler 50 ms,straight,m,3.552713678800501e-14
+Euler 50 ms,radius,m,0.25052090756280165
+Euler 50 ms,circle,m,0.4744964286026236
+Euler 1 ms,decay_position,m,0.003679561018863353
+Euler 1 ms,decay_speed,m/s,0.001839780509433453
+Euler 1 ms,straight,m,2.0856880341390338e-12
+Euler 1 ms,radius,m,0.005000208348388213
+Euler 1 ms,circle,m,0.009489846229176983
+RK4 50 ms,decay_position,m,4.8909679861708355e-08
+RK4 50 ms,decay_speed,m/s,2.4454842595389437e-08
+RK4 50 ms,straight,m,3.552713678800501e-14
+RK4 50 ms,radius,m,4.886068438736402e-09
+RK4 50 ms,circle,m,5.148723287589356e-09
+RK4 1 ms,decay_position,m,1.3500311979441904e-13
+RK4 1 ms,decay_speed,m/s,1.9539925233402755e-14
+RK4 1 ms,straight,m,2.0856880341390338e-12
+RK4 1 ms,radius,m,2.3590018827235326e-12
+RK4 1 ms,circle,m,3.0891044625477947e-12
+RK4 10 ms,bicycle_vy,m/s,1.1102230246251565e-16
+RK4 10 ms,bicycle_yaw_rate,rad/s,2.7755575615628914e-17
