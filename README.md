@@ -103,15 +103,15 @@ position, heading, body-frame velocities and yaw rate.
 
 ### State vector
 
-$$
+```math
 \mathbf{x} = [X, Y, \psi, v_x, v_y, r]^T
-$$
+```
 
 ### Driver input vector
 
-$$
+```math
 \mathbf{u} = [\mathrm{throttle}, \mathrm{brake}, \delta]^T
-$$
+```
 
 Throttle and brake are independent commands in $[0,1]$. Both may be
 active at once. Steering is the front wheel angle in radians. All three
@@ -134,12 +134,12 @@ brake split. Both fractions are configurable. Let $d$ be the front drive
 fraction and $b$ the front brake fraction. For requested drive force $D$
 and braking magnitude $B$, the wheel-frame demands in newtons are
 
-$$
+```math
 \begin{aligned}
 D &= 4000\,\mathrm{throttle}, & B &= 8000\,\mathrm{brake} \\
-F_{xf}^{*} &= dD-bB, & F_{xr}^{*} &= (1-d)D-(1-b)B.
+F_{xf}^{\ast} &= dD-bB, & F_{xr}^{\ast} &= (1-d)D-(1-b)B.
 \end{aligned}
-$$
+```
 
 The coefficients above are the nominal force limits. At 60% braking
 with zero throttle, the axles request -2880 N front and -1920 N rear.
@@ -150,14 +150,14 @@ The model uses the axle velocities at the front and rear contact points.
 Below the low-speed threshold, it bounds the denominator and fades lateral
 demand with the weight $w$ defined under longitudinal resistance.
 
-$$
+```math
 \begin{aligned}
 v_e &= \max(v_x,v_{\mathrm{threshold}}) \\
-\alpha_f &= \delta-\operatorname{atan2}(v_y+l_f r,v_e) \\
-\alpha_r &= -\operatorname{atan2}(v_y-l_r r,v_e) \\
-F_{yf}^{*} &= w C_f\alpha_f,\qquad F_{yr}^{*} = w C_r\alpha_r.
+\alpha_f &= \delta-\mathrm{atan2}(v_y+l_f r,v_e) \\
+\alpha_r &= -\mathrm{atan2}(v_y-l_r r,v_e) \\
+F_{yf}^{\ast} &= w C_f\alpha_f,\qquad F_{yr}^{\ast} = w C_r\alpha_r.
 \end{aligned}
-$$
+```
 
 ### Combined grip limit
 
@@ -166,13 +166,13 @@ are $F_{zf}=mgl_r/(l_f+l_r)$ and $F_{zr}=mgl_f/(l_f+l_r)$.
 For each axle, the model scales both requested components together
 to preserve the force direction.
 
-$$
+```math
 \begin{aligned}
-q &= \sqrt{(F_x^{*})^2+(F_y^{*})^2} \\
+q &= \sqrt{(F_x^{\ast})^2+(F_y^{\ast})^2} \\
 s &= \min(1,\mu F_z/q) \quad (q>0) \\
-(F_x,F_y) &= s(F_x^{*},F_y^{*}).
+(F_x,F_y) &= s(F_x^{\ast},F_y^{\ast}).
 \end{aligned}
-$$
+```
 
 Zero demand returns zero force. At 20 m/s with no lateral velocity or
 yaw rate, 6 deg steering and no pedal input, the front lateral demand is
@@ -184,7 +184,7 @@ The rear wheels align with the body. Rotating the delivered front forces
 by the steering angle gives the total tire forces and yaw moment about
 the center of gravity.
 
-$$
+```math
 \begin{aligned}
 F_{xf,b} &= F_{xf}\cos\delta-F_{yf}\sin\delta \\
 F_{yf,b} &= F_{xf}\sin\delta+F_{yf}\cos\delta \\
@@ -192,7 +192,7 @@ F_{x,\mathrm{tires}} &= F_{xf,b}+F_{xr} \\
 F_y &= F_{yf,b}+F_{yr} \\
 M_z &= l_f F_{yf,b}-l_r F_{yr}.
 \end{aligned}
-$$
+```
 
 ## Vehicle Equations of Motion
 
@@ -216,40 +216,40 @@ dx = vehicle_dynamics(state, inputs, VehicleParameters())
 
 The plant uses forward speed $v = \max(v_x, 0)$ throughout the equations.
 
-$$
+```math
 \begin{aligned}
 \dot X &= v\cos\psi - v_y\sin\psi \\
 \dot Y &= v\sin\psi + v_y\cos\psi \\
 \dot\psi &= r
 \end{aligned}
-$$
+```
 
 ### Longitudinal resistance
 
 The weight $w$ increases linearly from zero at rest to one at the
 low-speed threshold. This reduces rolling resistance near zero speed.
 
-$$
+```math
 \begin{aligned}
 w &= \min(1, v/v_{\mathrm{threshold}}) \\
-F_{\mathrm{drag}} &= \tfrac12 \rho C_d A v^2 \\
+F_{\mathrm{drag}} &= \frac{1}{2} \rho C_d A v^2 \\
 F_{\mathrm{roll}} &= C_{rr}mgw \\
 F_x &= F_{x,\mathrm{tires}} - F_{\mathrm{drag}} - F_{\mathrm{roll}}
 \end{aligned}
-$$
+```
 
 ### Body-frame dynamics
 
 The terms containing $1-w$ damp lateral motion and yaw below the
 threshold. At and above the threshold, both damping terms vanish.
 
-$$
+```math
 \begin{aligned}
 \dot v_x &= F_x/m + rv_y \\
 \dot v_y &= F_y/m - rv - (1-w)v_y/\tau \\
 \dot r &= M_z/I_z - (1-w)r/\tau
 \end{aligned}
-$$
+```
 
 The body axes rotate with the vehicle. Physical lateral acceleration
 is $a_y = \dot v_y + rv$, which includes the low-speed damping contribution.
@@ -287,13 +287,13 @@ chosen vehicle parameters.
 
 **Explicit Euler** evaluates the plant once per step.
 
-$$
+```math
 x_{k+1}=x_k+h f_k(x_k)
-$$
+```
 
 **Classical RK4** is the default. It evaluates the plant at four states.
 
-$$
+```math
 \begin{aligned}
 k_1 &= f_k(x_k) \\
 k_2 &= f_k(x_k+h k_1/2) \\
@@ -301,7 +301,7 @@ k_3 &= f_k(x_k+h k_2/2) \\
 k_4 &= f_k(x_k+h k_3) \\
 x_{k+1} &= x_k+\frac{h}{6}(k_1+2k_2+2k_3+k_4)
 \end{aligned}
-$$
+```
 
 After each full step, the runner checks for nonfinite values, applies
 the state constraints and stores the result for the next step. The
